@@ -13,9 +13,11 @@
 
 - `src/main.cpp`: 실제 애플리케이션 진입점
 - `src/failures.cpp`: sanitizer가 잡도록 일부러 만든 실패 경로
+- `src/clang_thread_annotations_example.cpp`: Clang thread-safety annotation 경고 예제
 - `include/mutex.h`: Clang thread-safety annotations를 쓰기 위한 선택 헤더
 - `scripts/verify_sanitizers.sh`: native 기본 빌드, ASan/UBSan 빌드, TSan 빌드 검증
 - `scripts/build_wasm.sh`: Emscripten wasm 빌드
+- `scripts/check_clang_annotations.sh`: annotation 경고 확인
 
 ## Native sanitizer 검증
 
@@ -68,6 +70,16 @@ python3 scripts/serve_browser_wasm.py
 ```
 
 그 다음 `http://127.0.0.1:8000/browser.html` 을 엽니다.
+
+## Clang annotation 예제
+
+Clang thread-safety annotation 경고만 따로 보고 싶다면 아래 스크립트를 실행합니다.
+
+```bash
+./scripts/check_clang_annotations.sh
+```
+
+이 스크립트는 `src/clang_thread_annotations_example.cpp` 를 `-fsyntax-only` 와 `-Wthread-safety` 로 검사합니다. 예제 안에는 일부러 잘못된 락 접근이 들어 있어서, `GUARDED_BY` 데이터의 무잠금 접근과 `REQUIRES(mu_)` 함수의 잘못된 호출에 대한 경고가 나와야 정상입니다.
 
 ## 참고
 
