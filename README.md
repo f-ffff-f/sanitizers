@@ -45,6 +45,30 @@ Emscripten이 설치되어 있다면, 가장 간단한 방법은 스크립트를
 
 `cmake`와 Emscripten용 CMake 통합이 모두 설치되어 있다면, CMake 경유 빌드로도 확장할 수 있습니다.
 
+## 브라우저 WASM 실패 테스트
+
+브라우저에서 버튼으로 실패 경로를 실행하려면 아래 스크립트로 별도 wasm을 빌드합니다.
+
+```bash
+./scripts/build_browser_wasm.sh
+```
+
+이 빌드는 `build-wasm/browser_errors.js` 와 `build-wasm/browser_errors.wasm` 을 만들고, `browser.html` 에서 세 버튼으로 실행합니다.
+
+- `Address error`: 잘못된 주소 접근으로 ASan이 잡는 경로
+- `Undefined behavior`: 정의되지 않은 동작으로 UBSan이 잡는 경로
+- `Thread shared-state error`: 두 스레드가 공유 상태에 동시에 접근한 뒤 wasm 모듈을 강제로 중단하는 경로
+
+`Thread shared-state error`는 pthread를 사용하므로 브라우저에서 `SharedArrayBuffer`가 가능해야 합니다. `file://`로 직접 열지 말고, `Cross-Origin-Opener-Policy: same-origin` 과 `Cross-Origin-Embedder-Policy: require-corp` 헤더를 주는 로컬 서버로 열어야 합니다.
+
+이 저장소에는 해당 헤더를 붙이는 간단한 서버도 있습니다.
+
+```bash
+python3 scripts/serve_browser_wasm.py
+```
+
+그 다음 `http://127.0.0.1:8000/browser.html` 을 엽니다.
+
 ## 참고
 
 - `ThreadSanitizer`는 native 검증용으로 사용합니다.

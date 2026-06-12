@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>WASM sanitizer failures</title>
+</head>
+<body>
+  <button id="address">Address error</button>
+  <button id="undefined">Undefined behavior</button>
+  <button id="thread">Thread shared-state error</button>
+
+  <pre id="log"></pre>
+
+  <script src="build-wasm/browser_errors.js"></script>
+  <script>
+    const log = document.getElementById("log");
+
+    function write(message) {
+      log.textContent += message + "\n";
+    }
+
+    WasmBrowserErrorsModule().then((module) => {
+      write("wasm loaded");
+
+      document.getElementById("address").addEventListener("click", () => {
+        write("trigger_address_error()");
+        module.ccall("trigger_address_error", null, [], []);
+      });
+
+      document.getElementById("undefined").addEventListener("click", () => {
+        write("trigger_undefined_error()");
+        module.ccall("trigger_undefined_error", null, [], []);
+      });
+
+      document.getElementById("thread").addEventListener("click", () => {
+        write("trigger_thread_error()");
+        module.ccall("trigger_thread_error", null, [], []);
+      });
+    });
+  </script>
+</body>
+</html>
+
