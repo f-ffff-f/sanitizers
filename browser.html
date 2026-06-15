@@ -1,43 +1,57 @@
 <!doctype html>
 <html lang="ko">
+
 <head>
   <meta charset="utf-8">
   <title>WASM sanitizer failures</title>
 </head>
+
 <body>
   <button id="address">Address error</button>
+  <button id="use-after-free">Use after free</button>
   <button id="undefined">Undefined behavior</button>
-  <button id="thread">Thread shared-state error</button>
+  <button id="thread-split">Thread shared-state error (split workers)</button>
+  <button id="runtime-crash">Random runtime crash</button>
 
   <pre id="log"></pre>
 
   <script src="build-wasm/browser_errors.js"></script>
   <script>
-    const log = document.getElementById("log");
+    const log = document.getElementById("log")
 
     function write(message) {
-      log.textContent += message + "\n";
+      log.textContent += message + "\n"
     }
 
     WasmBrowserErrorsModule().then((module) => {
-      write("wasm loaded");
+      write("wasm loaded")
 
       document.getElementById("address").addEventListener("click", () => {
-        write("trigger_address_error()");
-        module.ccall("trigger_address_error", null, [], []);
-      });
+        write("trigger_address_error()")
+        module.ccall("trigger_address_error", null, [], [])
+      })
+
+      document.getElementById("use-after-free").addEventListener("click", () => {
+        write("trigger_use_after_free_error()")
+        module.ccall("trigger_use_after_free_error", null, [], [])
+      })
 
       document.getElementById("undefined").addEventListener("click", () => {
-        write("trigger_undefined_error()");
-        module.ccall("trigger_undefined_error", null, [], []);
-      });
+        write("trigger_undefined_error()")
+        module.ccall("trigger_undefined_error", null, [], [])
+      })
 
-      document.getElementById("thread").addEventListener("click", () => {
-        write("trigger_thread_error()");
-        module.ccall("trigger_thread_error", null, [], []);
-      });
+      document.getElementById("thread-split").addEventListener("click", () => {
+        write("trigger_split_thread_error()")
+        module.ccall("trigger_split_thread_error", null, [], [])
+      })
+
+      document.getElementById("runtime-crash").addEventListener("click", () => {
+        write("trigger_runtime_crash()")
+        module.ccall("trigger_runtime_crash", null, [], [])
+      })
     });
   </script>
 </body>
-</html>
 
+</html>

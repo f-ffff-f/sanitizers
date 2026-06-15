@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+NATIVE_BUILD_DIR="${ROOT_DIR}/build-native"
+WASM_BUILD_DIR="${ROOT_DIR}/build-wasm"
+export EM_CACHE="${WASM_BUILD_DIR}/emscripten-cache"
+
+NATIVE_SOURCES=(
+  "${ROOT_DIR}/src/main.cpp"
+  "${ROOT_DIR}/src/sanitizer_failures.cpp"
+)
+
+WASM_SOURCES=(
+  "${ROOT_DIR}/src/export_functions.cpp"
+  "${ROOT_DIR}/src/sanitizer_failures.cpp"
+)
+
+expect_sanitizer_failure() {
+  local label="$1"
+  local pattern="$2"
+  shift
+  shift
+  local log_path="${NATIVE_BUILD_DIR}/${label}.log"
+
+  set +e
+  "$@" 2>&1 | tee "${log_path}"
+  local status=${PIPESTATUS[0]}
+  set -e
+
+  if [[ ${status} -eq 0 ]]; then
+    echo "${label} was expected to fail, but it exited successfully." >&2
+    exit 1
+  fi
+
+  if ! grep -q "${pattern}" "${log_path}"; then
+    echo "${label} failed, but ${pattern} was not found in its output." >&2
+    exit 1
+  fi
+}
+
+mkdir -p "${NATIVE_BUILD_DIR}"
+mkdir -p "${WASM_BUILD_DIR}"
+mkdir -p "${EM_CACHE}"
+
+echo "[1/3] Native ASan + UBSan validation"
+clang++ -std=c++17 -Wall -Wextra -Wpedantic -Wthread-safety \
+  -fsanitize=address,undefined \
+  -fno-sanitize-recover=undefined \
+  -fno-omit-frame-pointer \
+  -I"${ROOT_DIR}" \
+  "${NATIVE_SOURCES[@]}" \
+  -o "${NATIVE_BUILD_DIR}/native_asan_ubsan"
+
+expect_sanitizer_failure "asan" "AddressSanitizer" "${NATIVE_BUILD_DIR}/native_asan_ubsan" --asan
+expect_sanitizer_failure "uaf" "AddressSanitizer" "${NATIVE_BUILD_DIR}/native_asan_ubsan" --uaf
+expect_sanitizer_failure "ubsan" "UndefinedBehaviorSanitizer" "${NATIVE_BUILD_DIR}/native_asan_ubsan" --ubsan
+
+echo "[2/3] Browser WASM ASan + UBSan build"
+em++ -std=c++17 \
+  -Wall -Wextra -Wpedantic \
+  -fsanitize=address,undefined \
+  -fno-sanitize-recover=undefined \
+  -pthread \
+  -I"${ROOT_DIR}" \
+  "${WASM_SOURCES[@]}" \
+  -o "${WASM_BUILD_DIR}/browser_errors.js" \
+  -sMODULARIZE=1 \
+  -sEXPORT_NAME=WasmBrowserErrorsModule \
+  -sALLOW_MEMORY_GROWTH=1 \
+  -sPTHREAD_POOL_SIZE=2 \
+  -sEXPORTED_RUNTIME_METHODS='["ccall"]' \
+  -sEXPORTED_FUNCTIONS='["_trigger_address_error","_trigger_use_after_free_error","_trigger_undefined_error","_trigger_split_thread_error","_trigger_runtime_crash"]'
+
+echo "[3/3] Native TSan validation"
+clang++ -std=c++17 -Wall -Wextra -Wpedantic -Wthread-safety \
+  -fsanitize=thread \
+  -fno-omit-frame-pointer \
+  -I"${ROOT_DIR}" \
+  "${NATIVE_SOURCES[@]}" \
+  -o "${NATIVE_BUILD_DIR}/native_tsan"
+
+expect_sanitizer_failure "tsan" "ThreadSanitizer" "${NATIVE_BUILD_DIR}/native_tsan" --tsan
+expect_sanitizer_failure "crash" "ThreadSanitizer" "${NATIVE_BUILD_DIR}/native_tsan" --crash
+
+echo "Build complete."
